@@ -79,7 +79,8 @@ export function advanceSwimmer(fish, dt) {
       dy = goal.y - fish.y;
     const distance = Math.hypot(dx, dy);
     const rest = length * 0.014;
-    const direction = distance > rest ? Math.atan2(dy, dx) : fish.heading;
+    const settling = distance < length * 0.085;
+    const direction = settling ? fish.heading : Math.atan2(dy, dx);
     const turn = deltaAngle(fish.heading, direction);
     // Brake before the target instead of orbiting the pointer on arrival.
     const desired =
@@ -87,14 +88,22 @@ export function advanceSwimmer(fish, dt) {
       (0.23 + 0.77 * Math.max(0, Math.cos(turn)));
     fish.speed += (desired - fish.speed) * follow(3.8, dt);
     fish.heading += clamp(turn * follow(4.4, dt), -dt * 2.85, dt * 2.85);
-    fish.x = clamp(fish.x + Math.cos(fish.heading) * fish.speed * dt, 0.05 * width, 0.95 * width);
-    fish.y = clamp(fish.y + Math.sin(fish.heading) * fish.speed * dt, 0.08 * height, 0.9 * height);
-    pitch = Math.atan(0.96 * Math.sin(fish.heading));
+    const travel = Math.min(fish.speed * dt, Math.max(0, distance - rest));
+    const bearing = settling ? Math.atan2(dy, dx) : fish.heading;
+    fish.x = clamp(fish.x + Math.cos(bearing) * travel, 0.05 * width, 0.95 * width);
+    fish.y = clamp(fish.y + Math.sin(bearing) * travel, 0.08 * height, 0.9 * height);
+    const topRoom = (fish.y - height * 0.035) / length - 0.2;
+    const bottomRoom = (height * 0.935 - fish.y) / length - 0.28;
+    const dive = Math.atan(0.96 * Math.sin(fish.heading));
+    pitch = Math.asin(clamp(Math.sin(dive), Math.max(-0.75, -bottomRoom), Math.min(0.75, topRoom)));
     const horizontal = Math.cos(fish.heading);
     if (Math.abs(horizontal) > 0.18) fish.side = Math.sign(horizontal);
     // A vertical dive retains a three-quarter profile. Handedness changes
     // only through an actual turn and the delayed joints smooth that turn.
-    yaw = Math.acos(clamp(0.67 * horizontal + 0.33 * fish.side, -1, 1));
+    const rightRoom = (width * 0.976 - fish.x) / length;
+    const leftRoom = (fish.x - width * 0.024) / length;
+    const profile = 0.67 * horizontal + 0.33 * fish.side;
+    yaw = Math.acos(clamp(profile, Math.max(-1, -rightRoom), Math.min(1, leftRoom)));
   } else {
     // Compose a wide, shallow circuit around the centre of the whole portrait.
     // The nose leads the circuit by nearly half a body; at the far bank it
@@ -186,8 +195,6 @@ function keepFinsInWater(fish) {
   if (dx === 0 && dy === 0) return;
   // As the silhouette sweeps towards a bank, displace the rig as one object.
   // The tail keeps its delayed pose and the portrait never changes scale.
-  fish.x += dx;
-  fish.y += dy;
   for (let i = 0; i <= SPANS; i++) {
     fish.spineX[i] += dx;
     fish.spineY[i] += dy;

@@ -508,13 +508,13 @@ export function mountAquarium(stage) {
   function initialize() {
     if (destroyed) return;
     const rect = canvas.getBoundingClientRect();
-    fish = makeSwimmer(
-      Math.max(1, rect.width),
-      Math.max(1, rect.height),
-      image.naturalWidth / image.naturalHeight,
-      sampleOutline(image),
-    );
     try {
+      fish = makeSwimmer(
+        Math.max(1, rect.width),
+        Math.max(1, rect.height),
+        image.naturalWidth / image.naturalHeight,
+        sampleOutline(image),
+      );
       const gl = canvas.getContext('webgl', {
         alpha: true,
         antialias: true,
