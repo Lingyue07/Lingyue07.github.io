@@ -1,0 +1,18 @@
+---
+import Site from '../components/Site.astro';
+
+export function getStaticPaths() {
+  const locales = ['en', 'zh'] as const;
+  const pages = ['home', 'work', 'experience', 'publications'] as const;
+  return locales.flatMap((locale) => pages.map((page) => ({
+    params: {
+      route: [locale === 'zh' ? 'zh' : '', page === 'home' ? '' : page].filter(Boolean).join('/') || undefined,
+    },
+    props: { locale, page },
+  })));
+}
+
+const { locale, page } = Astro.props;
+---
+
+<Site locale={locale} page={page} />
