@@ -1,0 +1,190 @@
+---
+import { copy, pagePath } from '../content';
+import type { Locale, Page } from '../content';
+import '../styles/site.css';
+
+interface Props {
+  locale: Locale;
+  page: Page;
+}
+
+const { locale, page } = Astro.props;
+const t = copy[locale];
+const zh = locale === 'zh';
+const isHome = page === 'home';
+const isWork = page === 'work';
+const otherLang = zh ? 'en' : 'zh';
+const pages: Page[] = ['home', 'work', 'experience', 'publications'];
+const origin = Astro.site ?? new URL('https://lingyue07.github.io/');
+const title = isHome ? 'Lingyue07' : (isWork ? t.workTitle : t.pages[page]) + ' · Lingyue07';
+const description = isHome ? t.description : isWork ? t.workIntro : t[page as 'experience' | 'publications'];
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang={zh ? 'zh-Hans' : 'en'} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0b0e1b" />
+    <title>{title}</title>
+    <link rel="canonical" href={new URL(pagePath(page, locale), origin)} />
+    <link rel="alternate" hreflang="en" href={new URL(pagePath(page, 'en'), origin)} />
+    <link rel="alternate" hreflang="zh-Hans" href={new URL(pagePath(page, 'zh'), origin)} />
+    <link rel="alternate" hreflang="x-default" href={new URL(pagePath(page, 'en'), origin)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lingyue07" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={new URL(pagePath(page, locale), origin)} />
+    <meta property="og:locale" content={zh ? 'zh_CN' : 'en_US'} />
+    <script is:inline>
+      try {
+        const saved = localStorage.getItem('lingyue-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.dataset.theme = saved;
+          document.querySelector('meta[name="theme-color"]').content = saved === 'light' ? '#f7f5fa' : '#0a0d19';
+        }
+        if (location.pathname === '/' && localStorage.getItem('lingyue-language') === 'zh' &&
+          !(document.referrer && new URL(document.referrer).origin === location.origin) &&
+          performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          location.replace('/zh/' + location.search + location.hash);
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">{t.skip}</a>
+    <header class="header">
+      <div class="shell header-inner">
+        <a class="brand" href={pagePath('home', locale)} aria-label={zh ? 'Lingyue07 首页' : 'Lingyue07 home'}>
+          <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32" fill="none">
+            <ellipse cx="15.5" cy="16" rx="14.2" ry="6" transform="rotate(-40 15.5 16)" />
+            <path d="M4 27c5.8-1.6 9.9-6.7 13.9-14 1.8-3.3 5-6.6 9.4-9" />
+            <circle cx="26.8" cy="4.5" r="1.8" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Lingyue</span>
+        </a>
+        <nav class="navigation" aria-label={t.nav}>
+          {pages.map((item) =>
+            <a href={pagePath(item, locale)} aria-current={page === item ? 'page' : undefined}>{t.pages[item]}</a>
+          )}
+        </nav>
+        <div class="tools">
+          <button class="theme-switch" type="button" data-theme-toggle title={t.theme} aria-label={t.theme}>
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="4.25" /><path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1m0-14.8-2.1 2.1M6.7 17.3l-2.1 2.1" /></svg>
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.4 14.7A8.9 8.9 0 0 1 9.3 3.6a8.9 8.9 0 1 0 11.1 11.1Z" /></svg>
+          </button>
+          <a class="language" href={pagePath(page, otherLang)} hreflang={zh ? 'en' : 'zh-Hans'} data-lang-switch={otherLang} title={t.language} aria-label={'En/中 · ' + t.language}>En<span class="slash">/</span>中</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="content" class:list={['main', { 'home-main': isHome }]}>
+      {isHome && (
+        <section class="hero shell" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="kicker"><span></span>{t.category}</p>
+            <h1 id="hero-title" class="art-title">
+              {zh ? <span class="zh-art-title">月<em>纱</em></span> : <><span>Lunar</span>{' '}<em>Veil</em></>}
+            </h1>
+            <p class="lead">{t.heroLead}</p>
+            <a class="art-link" href={pagePath('work', locale)}>
+              {t.explore}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            </a>
+          </div>
+          <div class="water-figure">
+            <div class="aquarium" data-aquarium data-fish-src="/art/moonfish.webp">
+              <div class="fallback-current" aria-hidden="true"></div>
+              <img data-fish-fallback class="fish-image" src="/art/moonfish.webp" alt={t.fishAlt} fetchpriority="high" />
+              <canvas tabindex="0" aria-label={t.aquarium} aria-describedby="fish-guide fish-keys"></canvas>
+              <div class="figure-controls">
+                <p id="fish-guide" class="guide">
+                  <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m3 2 3 11 2.2-4.1 4.5-1.2L3 2Z" /><path d="m9 10 3 4" /></svg>
+                  <span class="pointer-guide">{t.guidePointer}</span>
+                  <span class="touch-guide">{t.guideTouch}</span>
+                </p>
+                <span class="sr-only" id="fish-keys">{t.guideKeys}</span>
+                <button class="pause" data-pause type="button" aria-pressed="false">
+                  <svg class="pause-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="4" y="3" width="2" height="10" rx="1"/><rect x="10" y="3" width="2" height="10" rx="1"/></svg>
+                  <svg class="play-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="m4 2 9 6-9 6z"/></svg>
+                  <span data-playing-label>{t.pause}</span><span data-paused-label>{t.resume}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {isWork && (
+        <article class="work-page shell">
+          <header class="work-head">
+            <div>
+              <p class="kicker"><span></span>{t.category}</p>
+              <h1 class="inner-title">{zh ? '月纱' : <>Lunar <em>Veil</em></>}</h1>
+            </div>
+            <p class="work-intro">{t.workIntro}</p>
+          </header>
+          <a class="work-image-link" href={pagePath('home', locale)} aria-label={t.homeLink}>
+            <div class="work-orbit" aria-hidden="true"></div>
+            <img src="/art/moonfish.webp" alt={t.fishAlt} />
+            <span class="return-pill"><span aria-hidden="true">↗</span> {t.homeLink}</span>
+          </a>
+          <div class="notes">
+            {t.workNotes.map(({ title, text }) => <section><h2>{title}</h2><p>{text}</p></section>)}
+          </div>
+        </article>
+      )}
+
+      {!isHome && !isWork && (
+        <section class="quiet-page shell">
+          <div class="quiet-orbit" aria-hidden="true"><i></i></div>
+          <div class="quiet-copy">
+            <h1 class="inner-title">{t.pages[page]}</h1>
+            <p class="lead">{page === 'experience' ? t.experience : t.publications}</p>
+            <a class="art-link" href={pagePath('home', locale)}><span aria-hidden="true">←</span>{t.back}</a>
+          </div>
+        </section>
+      )}
+    </main>
+
+    <footer class="footer shell">
+      <span>© {year} Lingyue07</span>
+      <a href="https://github.com/Lingyue07" title={t.profile}>GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+
+    <script is:inline>
+      const themeButton = document.querySelector('[data-theme-toggle]');
+      themeButton?.addEventListener('click', () => {
+        const root = document.documentElement;
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.querySelector('meta[name="theme-color"]').content = root.dataset.theme === 'light' ? '#f7f5fa' : '#0a0d19';
+        try { localStorage.setItem('lingyue-theme', root.dataset.theme); } catch {}
+      });
+      const languageLink = document.querySelector('[data-lang-switch]');
+      function syncLanguageLink() {
+        if (!languageLink) return;
+        const url = new URL(languageLink.href);
+        url.search = location.search;
+        url.hash = location.hash;
+        languageLink.href = url.href;
+      }
+      syncLanguageLink();
+      window.addEventListener('hashchange', syncLanguageLink);
+      languageLink?.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        syncLanguageLink();
+        try { localStorage.setItem('lingyue-language', languageLink.dataset.langSwitch); } catch {}
+      });
+    </script>
+    {isHome && <script is:inline type="module">
+      import { mountAquarium } from '/js/aquarium.js';
+      for (const stage of document.querySelectorAll('[data-aquarium]')) mountAquarium(stage);
+    </script>}
+  </body>
+</html>
