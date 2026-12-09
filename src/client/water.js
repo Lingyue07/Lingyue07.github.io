@@ -19,6 +19,7 @@ export function createWater(T) {
     time: { value: 0 },
     ratio: { value: 1 },
     pale: { value: 0 },
+    windowSize: { value: new T.Vector2() },
   };
   const hazeGeometry = new T.PlaneGeometry(2, 2);
   const hazeMaterial = new T.ShaderMaterial({
@@ -183,14 +184,15 @@ export function createWater(T) {
     debt = 0;
   return {
     object: group,
-    configure(ratio, light) {
+    configure(width, height, ratio, light) {
       uniforms.ratio.value = ratio;
+      uniforms.windowSize.value.set(width * ratio, height * ratio);
       uniforms.pale.value = light ? 1 : 0;
     },
     update(dt, fish, tail) {
       uniforms.time.value = fish.time;
 
-      debt += dt * (12 + fish.speed * 24);
+      debt += dt * (12 + fish.speed * 24 + Math.abs(fish.turn) * 12);
       while (debt >= 1) {
         debt--;
         const i = cursor,
@@ -200,9 +202,9 @@ export function createWater(T) {
         positions[j] = tail.x + (rng() - 0.5) * 0.035;
         positions[j + 1] = tail.y + (rng() - 0.5) * 0.07;
         positions[j + 2] = tail.z + (rng() - 0.5) * 0.05;
-        drifting[j] = -0.15 + (rng() - 0.5) * 0.12;
+        drifting[j] = -0.15 * Math.cos(fish.yaw) + (rng() - 0.5) * 0.12;
         drifting[j + 1] = 0.055 + (rng() - 0.5) * 0.12;
-        drifting[j + 2] = (rng() - 0.5) * 0.15;
+        drifting[j + 2] = -0.12 * Math.sin(fish.yaw) + (rng() - 0.5) * 0.15;
       }
       for (let i = 0; i < count; i++) {
         const age = (ages[i] += dt),

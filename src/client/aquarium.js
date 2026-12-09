@@ -1,265 +1,341 @@
 import * as THREE from 'three';
-import { createSwimmer, sizeSwimmer, advanceSwimmer, nudgeSwimmer } from './motion.js';
+import { createFish } from './fish-model.js';
+import { createSwimmer, advanceSwimmer, targetSwimmer } from './motion.js';
 import { createWater } from './water.js';
 
-export async function mountAquarium(stage) {
-  const canvas = stage.querySelector('[data-fish-canvas]');
-  const waterCanvas = stage.querySelector('[data-water-canvas]');
-  const sprite = stage.querySelector('[data-fish-fallback]');
-  const button = stage.querySelector('[data-pause]');
-  if (!canvas || !waterCanvas || !sprite) return;
-
-  try {
-    await sprite.decode();
-  } catch {
-    return;
+// A soft studio reflection gives the curved scales a readable highlight even
+// on the unlit flank. Only the fish reflects it; the canvas remains transparent.
+function reflectionMap() {
+  const w = 128,
+    h = 64,
+    pixels = new Uint16Array(w * h * 4);
+  const panels = [
+    [0.65, 0.63, 0.42, 22, 2.1, 1.68, 1.75],
+    [-0.72, 0.38, -0.58, 11, 0.64, 1.1, 2.2],
+    [0.12, -0.39, 0.91, 34, 0.55, 0.38, 0.65],
+  ];
+  for (let j = 0; j < h; j++) {
+    const v = ((j + 0.5) / h) * Math.PI;
+    for (let i = 0; i < w; i++) {
+      const u = ((i + 0.5) / w) * Math.PI * 2 - Math.PI;
+      const x = Math.sin(v) * Math.cos(u),
+        y = -Math.cos(v),
+        z = Math.sin(v) * Math.sin(u);
+      const base = 0.095 + 0.17 * Math.max(0, y);
+      const channels = [base * 0.91, base * 0.96, base * 1.18];
+      for (const [px, py, pz, power, r, g, b] of panels) {
+        const lobe = Math.max(0, x * px + y * py + z * pz) ** power;
+        channels[0] += lobe * r;
+        channels[1] += lobe * g;
+        channels[2] += lobe * b;
+      }
+      const k = 4 * (j * w + i);
+      for (let c = 0; c < 3; c++) pixels[k + c] = THREE.DataUtils.toHalfFloat(channels[c]);
+      pixels[k + 3] = THREE.DataUtils.toHalfFloat(1);
+    }
   }
-  if (!stage.isConnected) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  const map = new THREE.DataTexture(pixels, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  map.mapping = THREE.EquirectangularReflectionMapping;
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
-  const spriteWidth = sprite.naturalWidth;
-  const spriteHeight = sprite.naturalHeight;
-  const mask = document.createElement('canvas');
-  mask.width = spriteWidth;
-  mask.height = spriteHeight;
-  const maskContext = mask.getContext('2d');
-  maskContext.drawImage(sprite, 0, 0);
-  const pixels = maskContext.getImageData(0, 0, spriteWidth, spriteHeight).data;
-
+export function mountAquarium(stage) {
+  const canvas = stage.querySelector('canvas');
+  const fallback = stage.querySelector('[data-fish-fallback]');
+  const button = stage.querySelector('[data-pause]');
+  if (!canvas || !fallback) return () => {};
   const lifetime = new AbortController();
   const options = { signal: lifetime.signal };
   const media = matchMedia('(prefers-reduced-motion: reduce)');
-  const fish = createSwimmer();
-  const ripples = [];
-  let paused = media.matches;
-  let explicit = false;
-  let visible = true;
-  let light = document.documentElement.dataset.theme === 'light';
-  let pointer = null;
-  let width = 0;
-  let height = 0;
-  let frame = 0;
-  let last = 0;
-  let water;
+  let paused = media.matches,
+    explicit = false,
+    visible = true,
+    disposed = false;
+  let viewport = { width: 1, height: 1, ratio: 1 },
+    viewWidth = 4,
+    viewHeight = 3;
+  let scene, camera, renderer, model, water, fish, studio, fill, key, rim, bounce;
+  let frame = 0,
+    last = 0,
+    light = document.documentElement.dataset.theme === 'light';
+  const nosePoint = new THREE.Vector3(),
+    wakePoint = new THREE.Vector3();
+  let resize, observer, theme;
 
-  function draw() {
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(
-      sprite,
-      width / 2 + fish.x - fish.spriteWidth / 2,
-      height / 2 + fish.y - fish.spriteHeight / 2,
-      fish.spriteWidth,
-      fish.spriteHeight,
-    );
-
-    for (const ripple of ripples) {
-      for (let ring = 0; ring < 3; ring++) {
-        const progress = (fish.time - ripple.time - ring * 0.11) / 0.78;
-        if (progress < 0 || progress >= 1) continue;
-        const radius = 4 + Math.min(110, width * 0.22) * progress ** 0.8;
-        const alpha = (1 - progress) ** 1.6 * (1 - ring * 0.16);
-        ctx.beginPath();
-        ctx.ellipse(width / 2 + ripple.x, height / 2 + ripple.y, radius, radius * 0.76, 0, 0, Math.PI * 2);
-        ctx.lineWidth = 1.6 - progress * 0.7;
-        ctx.shadowBlur = 7;
-        ctx.shadowColor = light ? '#5274bc' : '#8ebdff';
-        ctx.strokeStyle = light
-          ? `rgba(47, 91, 159, ${alpha})`
-          : `rgba(190, 225, 255, ${alpha})`;
-        ctx.stroke();
-      }
-    }
-    ctx.shadowBlur = 0;
+  function state() {
+    stage.dataset.paused = String(paused);
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(paused));
+    const play = button.querySelector('[data-playing-label]'),
+      stop = button.querySelector('[data-paused-label]');
+    if (play) play.hidden = paused;
+    if (stop) stop.hidden = !paused;
   }
-
-  function drawFrame(dt) {
-    if (!width || !height) return;
-    advanceSwimmer(fish, dt, pointer);
-    while (ripples.length && fish.time - ripples[0].time >= 1) ripples.shift();
-    water?.draw(dt, fish);
-    draw();
+  function showFallback() {
+    stage.dataset.renderer = 'static';
+    delete stage.dataset.engine;
+    fallback.hidden = false;
+    if (button) button.disabled = true;
   }
-
+  function release() {
+    water?.dispose();
+    model?.dispose?.();
+    studio?.dispose();
+    renderer?.dispose();
+    renderer = null;
+  }
+  function frameAt(dt) {
+    advanceSwimmer(fish, dt);
+    model.object.position.set(fish.x, fish.y, fish.z);
+    model.object.rotation.set(fish.roll, -fish.yaw, fish.pitch, 'YZX');
+    model.update({
+      time: fish.time,
+      dt,
+      speed: fish.speed,
+      turn: fish.turn,
+      swimPhase: fish.swimPhase,
+      tailYaw: fish.tailYaw,
+      tailPitch: fish.tailPitch,
+    });
+    model.object.updateWorldMatrix(true, false);
+    if (model.getWakePoint) model.getWakePoint(wakePoint);
+    else wakePoint.set(-2.23, 0, 0);
+    model.object.localToWorld(wakePoint);
+    water.update(dt, fish, wakePoint);
+    renderer.render(scene, camera);
+  }
   function tick(now) {
+    frame = 0;
+    if (disposed || !renderer || !visible || paused || document.hidden) {
+      last = 0;
+      return;
+    }
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    drawFrame(dt);
+    frameAt(dt);
     frame = requestAnimationFrame(tick);
   }
-
   function refresh() {
     cancelAnimationFrame(frame);
     frame = 0;
     last = 0;
-    if (visible && !paused && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!disposed && renderer && visible && !paused && !document.hidden)
+      frame = requestAnimationFrame(tick);
   }
-
+  function applyLighting() {
+    fill.intensity = light ? 0.64 : 0.73;
+    key.intensity = light ? 1.81 : 2.28;
+    rim.intensity = light ? 2.06 : 2.46;
+    bounce.intensity = light ? 0.2 : 0.24;
+    scene.environmentIntensity = light ? 0.7 : 0.84;
+    renderer.toneMappingExposure = light ? 0.93 : 1.05;
+  }
   function size() {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
-    width = rect.width;
-    height = rect.height;
+    if (!renderer) return;
+    const r = canvas.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
     const ratio = Math.min(devicePixelRatio || 1, 1.8);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    sizeSwimmer(fish, width, height, spriteWidth / spriteHeight);
-    water?.size(width, height, ratio, light);
-    drawFrame(0);
+    viewport = { width: r.width, height: r.height, ratio };
+    camera.aspect = r.width / r.height;
+    viewWidth = Math.max(r.width < 500 ? 3.12 : 3.39, camera.aspect * 2.22);
+    viewHeight = viewWidth / camera.aspect;
+    camera.fov = (2 * Math.atan(viewHeight / (2 * camera.position.z)) * 180) / Math.PI;
+    camera.updateProjectionMatrix();
+    if (fish) {
+      fish.width = viewWidth;
+      fish.height = viewHeight;
+    } else fish = createSwimmer(viewWidth, viewHeight);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(r.width, r.height, false);
+    water.configure(r.width, r.height, ratio, light);
+    frameAt(0);
   }
-
-  function setPaused(next) {
-    paused = next;
-    stage.dataset.paused = String(paused);
-    button?.setAttribute('aria-pressed', String(paused));
+  function toggle() {
+    if (!renderer) return;
+    paused = !paused;
+    explicit = true;
+    state();
     refresh();
   }
-
-  function toggle() {
-    explicit = true;
-    setPaused(!paused);
+  function steer(nx, ny, duration) {
+    if (!fish || paused || !renderer) return;
+    // Intersect the perspective ray with the gentle depth corridor used by a
+    // guided fish. Converting to world space keeps the nose close to the cursor.
+    nosePoint.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
+    const distance = (0.2 - camera.position.z) / nosePoint.z;
+    targetSwimmer(
+      fish,
+      camera.position.x + nosePoint.x * distance,
+      camera.position.y + nosePoint.y * distance,
+      duration,
+    );
   }
-
-  function point(event) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: event.clientX - rect.left - rect.width / 2,
-      y: event.clientY - rect.top - rect.height / 2,
-    };
+  function pointer(event) {
+    const r = canvas.getBoundingClientRect();
+    steer(
+      ((event.clientX - r.left) / r.width) * 2 - 1,
+      1 - ((event.clientY - r.top) / r.height) * 2,
+      event.pointerType === 'mouse' ? Infinity : 3.6,
+    );
   }
-
-  function trackPointer(event) {
-    if (event.pointerType !== 'touch') pointer = point(event);
-  }
-
-  function clearPointer() {
-    pointer = null;
-    fish.dodgeSide = 0;
-  }
-
-  function click(event) {
-    if (paused || !width || !height) return;
-    const { x, y } = point(event);
-    const u = (x - fish.x) / fish.spriteWidth + 0.5;
-    const v = (y - fish.y) / fish.spriteHeight + 0.5;
-    if (u < 0 || u >= 1 || v < 0 || v >= 1) return;
-    const pixel = (Math.floor(v * spriteHeight) * spriteWidth + Math.floor(u * spriteWidth)) * 4;
-    if (pixels[pixel + 3] < 24) return;
-    if (ripples.length === 8) ripples.shift();
-    ripples.push({ x, y, time: fish.time });
-    draw();
-  }
-
   function keydown(event) {
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       toggle();
       return;
     }
-    const axis = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+    const axis = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[
       event.key
     ];
-    if (!axis || paused) return;
+    if (!axis || !fish || paused || !renderer) return;
     event.preventDefault();
-    nudgeSwimmer(fish, ...axis);
+    targetSwimmer(
+      fish,
+      (fish.goal?.x ?? fish.x) + axis[0] * viewWidth * 0.13,
+      (fish.goal?.y ?? fish.y) + axis[1] * viewHeight * 0.14,
+      4.2,
+    );
   }
-
-  function startWater() {
-    water = mountWater(waterCanvas);
-    if (water) stage.dataset.water = 'webgl';
-  }
-
-  startWater();
-  waterCanvas.addEventListener('webglcontextlost', (event) => {
-    event.preventDefault();
-    water?.dispose();
-    water = null;
-    delete stage.dataset.water;
-  }, options);
-  waterCanvas.addEventListener('webglcontextrestored', () => {
-    startWater();
+  function instantiate() {
+    const gl = canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+      powerPreference: 'low-power',
+      depth: true,
+      stencil: false,
+    });
+    if (!gl) return false;
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      context: gl,
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+    });
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(33, 1, 0.15, 25);
+    camera.position.set(0, 0, 6.2);
+    camera.updateMatrixWorld();
+    studio = reflectionMap();
+    scene.environment = studio;
+    fill = new THREE.HemisphereLight(0xe5e8ff, 0x8b829f, 1.2);
+    key = new THREE.DirectionalLight(0xffe1e8, 2.2);
+    key.position.set(2.4, 5.2, 2.65);
+    rim = new THREE.DirectionalLight(0x9bcfff, 2);
+    rim.position.set(-2.5, 2.1, -3.2);
+    bounce = new THREE.DirectionalLight(0xffa9d0, 0.4);
+    bounce.position.set(1.6, -2.3, 1.2);
+    scene.add(fill, key, rim, bounce);
+    water = createWater(THREE);
+    model = createFish(THREE);
+    scene.add(water.object, model.object);
+    applyLighting();
     size();
-  }, options);
+    return !!fish && renderer.info.render.triangles > 0;
+  }
 
-  canvas.addEventListener('pointerenter', trackPointer, options);
-  canvas.addEventListener('pointermove', trackPointer, options);
-  canvas.addEventListener('pointerleave', clearPointer, options);
-  canvas.addEventListener('pointercancel', clearPointer, options);
-  canvas.addEventListener('click', click, options);
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(frame);
+    lifetime.abort();
+    resize?.disconnect();
+    observer?.disconnect();
+    theme?.disconnect();
+    release();
+    showFallback();
+  }
+  showFallback();
+  state();
+  try {
+    if (!instantiate()) {
+      dispose();
+      return dispose;
+    }
+  } catch {
+    dispose();
+    return dispose;
+  }
+  stage.dataset.renderer = 'canvas';
+  stage.dataset.engine = 'webgl2';
+  fallback.hidden = true;
+  if (button) button.disabled = false;
+  canvas.addEventListener('pointermove', pointer, options);
+  canvas.addEventListener('pointerdown', pointer, options);
+  canvas.addEventListener(
+    'pointerleave',
+    (e) => {
+      if (e.pointerType === 'mouse' && fish) fish.goal = null;
+    },
+    options,
+  );
+  canvas.addEventListener(
+    'pointercancel',
+    () => {
+      if (fish) fish.goal = null;
+    },
+    options,
+  );
   canvas.addEventListener('keydown', keydown, options);
-  canvas.addEventListener('blur', () => { fish.goal = null; }, options);
+  canvas.addEventListener(
+    'blur',
+    () => {
+      if (fish) fish.goal = null;
+    },
+    options,
+  );
+  canvas.addEventListener(
+    'webglcontextlost',
+    (e) => {
+      e.preventDefault();
+      dispose();
+      canvas.addEventListener(
+        'webglcontextrestored',
+        () => {
+          if (stage.isConnected) mountAquarium(stage);
+        },
+        { once: true },
+      );
+    },
+    options,
+  );
   button?.addEventListener('click', toggle, options);
   document.addEventListener('visibilitychange', refresh, options);
-  media.addEventListener('change', () => {
-    if (!explicit) setPaused(media.matches);
-  }, options);
-
-  const resize = new ResizeObserver(size);
+  document.addEventListener('astro:before-swap', dispose, { ...options, once: true });
+  media.addEventListener(
+    'change',
+    () => {
+      if (!explicit) {
+        paused = media.matches;
+        state();
+        refresh();
+      }
+    },
+    options,
+  );
+  resize = new ResizeObserver(size);
   resize.observe(canvas);
-  const observer = new IntersectionObserver(([entry]) => {
+  observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     refresh();
   });
   observer.observe(stage);
-  const theme = new MutationObserver(() => {
-    light = document.documentElement.dataset.theme === 'light';
-    size();
+  theme = new MutationObserver(() => {
+    const next = document.documentElement.dataset.theme === 'light';
+    if (next !== light) {
+      light = next;
+      applyLighting();
+      water.configure(viewport.width, viewport.height, viewport.ratio, light);
+      frameAt(0);
+    }
   });
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  document.addEventListener('astro:before-swap', () => {
-    cancelAnimationFrame(frame);
-    lifetime.abort();
-    resize.disconnect();
-    observer.disconnect();
-    theme.disconnect();
-    water?.dispose();
-  }, { ...options, once: true });
-
-  size();
-  stage.dataset.renderer = 'canvas';
-  sprite.hidden = true;
-  setPaused(paused);
-}
-
-function mountWater(canvas) {
-  let renderer;
-  try {
-    const context = canvas.getContext('webgl2', { alpha: true, powerPreference: 'low-power' });
-    if (!context) return;
-    renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true });
-  } catch {
-    return;
-  }
-  renderer.setClearColor(0x000000, 0);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(33, 1, 0.15, 25);
-  camera.position.z = 6.2;
-  const water = createWater(THREE);
-  scene.add(water.object);
-  const tail = new THREE.Vector3();
-  let scale;
-
-  return {
-    size(width, height, ratio, light) {
-      camera.aspect = width / height;
-      const viewWidth = Math.max(width < 500 ? 3.12 : 3.39, camera.aspect * 2.22);
-      scale = viewWidth / width;
-      const viewHeight = height * scale;
-      camera.fov = (2 * Math.atan(viewHeight / (2 * camera.position.z)) * 180) / Math.PI;
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(width, height, false);
-      water.configure(ratio, light);
-    },
-    draw(dt, fish) {
-      tail.set((fish.x - fish.spriteWidth * 0.45) * scale, -fish.y * scale, 0);
-      water.update(dt, fish, tail);
-      renderer.render(scene, camera);
-    },
-    dispose() {
-      water.dispose();
-      renderer.dispose();
-    },
-  };
+  refresh();
+  return dispose;
 }

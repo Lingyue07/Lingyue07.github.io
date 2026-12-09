@@ -132,12 +132,11 @@ h1, h2, p { margin: 0; }
 .water-figure { position:relative; margin-inline-end:-1.4vw; align-self:stretch; display:flex; align-items:center; min-width:0; }
 .aquarium { position:relative; width:100%; height:clamp(485px, min(46vw, 73svh), 680px); isolation:isolate; }
 .aquarium canvas { display:block; width:100%; height:100%; }
-.aquarium [data-fish-canvas]:focus-visible { outline-offset:-5px; outline-color:var(--edge); border-radius:1.25rem; }
-.aquarium [data-water-canvas] { position:absolute; inset:0; z-index:-2; pointer-events:none; }
+.aquarium canvas:focus-visible { outline-offset:-5px; outline-color:var(--edge); border-radius:1.25rem; }
 .fish-image { position:absolute; z-index:-1; inset:0; width:100%; height:100%; object-fit:contain; }
 .fallback-current { position:absolute; z-index:-2; inset:22% 6% 21% 8%; transform:rotate(-18deg); border:1px solid var(--rule); border-radius:50%; box-shadow:0 0 85px var(--glow), inset 0 0 70px var(--wash); }
 .fallback-current::after { position:absolute; content:''; inset:8% -4%; border:1px dotted var(--edge); border-radius:50%; transform:rotate(11deg); opacity:.6; }
-.aquarium[data-water='webgl'] .fallback-current { display:none; }
+.aquarium:is([data-renderer='canvas'], [data-renderer='webgl']) .fallback-current { display:none; }
 .figure-controls { position:absolute; inset:auto 1.7% 0 auto; display:flex; align-items:center; gap:1.14rem; color:var(--quiet); }
 .guide, .pause { display:inline-flex; align-items:center; gap:.45rem; font-size:.74rem; line-height:1.4; letter-spacing:.01em; }
 .guide svg { width:15px; height:15px; stroke:var(--icy); stroke-width:1.15; }
@@ -145,7 +144,7 @@ h1, h2, p { margin: 0; }
 .pause::before { content:''; width:1px; height:13px; margin-right:.55rem; background:var(--edge); }
 .pause:hover { color:var(--ink); }
 .pause svg { width:12px; height:12px; }
-.touch-guide, .play-icon, [data-paused-label], .aquarium:not([data-renderer='canvas']) .figure-controls { display:none; }
+.touch-guide, .play-icon, [data-paused-label], .aquarium:not([data-renderer='canvas'], [data-renderer='webgl']) .figure-controls { display:none; }
 .pause[aria-pressed='true'] .pause-icon, .pause[aria-pressed='true'] [data-playing-label] { display:none; }
 .pause[aria-pressed='true'] .play-icon, .pause[aria-pressed='true'] [data-paused-label] { display:inline; }
 @media (hover:none), (pointer:coarse) { .touch-guide {display:inline;} .pointer-guide {display:none;} }
