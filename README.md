@@ -1,6 +1,6 @@
 # Linguyue Zhou
 
-Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The home page includes an interactive 3D fish. Move the pointer or touch the water to guide it. When the water has keyboard focus, use the arrow keys to steer. The scene supports pausing and reduced motion.
+Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The home page includes a side-view fish that swims within a small area and moves away from the pointer. Click or tap the fish to make ripples. When the scene has keyboard focus, use the arrow keys to move the fish. The scene supports pausing and reduced motion.
 
 ## Local development
 

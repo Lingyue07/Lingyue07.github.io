@@ -98,8 +98,9 @@ const year = new Date().getFullYear();
           <div class="water-figure">
             <div class="aquarium" data-aquarium>
               <div class="fallback-current" aria-hidden="true"></div>
+              <canvas data-water-canvas aria-hidden="true"></canvas>
               <img data-fish-fallback class="fish-image" src="/art/fish-3d.webp" alt={t.fishAlt} fetchpriority="high" />
-              <canvas tabindex="0" aria-label={t.aquarium} aria-describedby="fish-guide fish-keys"></canvas>
+              <canvas data-fish-canvas tabindex="0" aria-label={t.aquarium} aria-describedby="fish-guide fish-keys"></canvas>
               <div class="figure-controls">
                 <p id="fish-guide" class="guide">
                   <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m3 2 3 11 2.2-4.1 4.5-1.2L3 2Z" /><path d="m9 10 3 4" /></svg>
