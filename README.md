@@ -1,6 +1,6 @@
 # Linguyue Zhou
 
-Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The home page includes an interactive 3D fish. Move the pointer or touch the water to guide it. When the water has keyboard focus, use the arrow keys to steer. The scene supports pausing and reduced motion.
+Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The homepage features a Jiangnan garden framed by a gray-brick moon window. The home, experience, publications, and projects pages share one layout and support both light and dark themes.
 
 ## Local development
 
