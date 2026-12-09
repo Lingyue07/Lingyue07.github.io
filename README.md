@@ -1,6 +1,6 @@
-# Lingyue07 · Lunar Veil
+# Linguyue Zhou
 
-A bilingual personal site with an interactive long-tailed fish. Move the pointer or touch the water to guide the fish. Keyboard users can focus the water and use the arrow keys. The scene supports pausing and reduced motion.
+Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The home page includes an interactive 3D fish. Move the pointer or touch the water to guide it. When the water has keyboard focus, use the arrow keys to steer. The scene supports pausing and reduced motion.
 
 ## Local development
 
@@ -8,4 +8,4 @@ With Node 24 and Yarn 4, run `yarn install --immutable` followed by `yarn dev`. 
 
 ## Publishing
 
-Select **GitHub Actions** under **Settings → Pages** in the repository. The included workflow builds and publishes changes pushed to `main`. The English site starts at `/` and the Chinese site at `/zh/`.
+The GitHub Actions workflow builds and publishes changes pushed to `main`. The English homepage starts at `/` and the Chinese homepage at `/zh/`.

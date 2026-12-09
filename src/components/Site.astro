@@ -1,5 +1,5 @@
 ---
-import { copy, pagePath } from '../content';
+import { author, copy, pages, pagePath, profile } from '../content';
 import type { Locale, Page } from '../content';
 import '../styles/site.css';
 
@@ -12,12 +12,10 @@ const { locale, page } = Astro.props;
 const t = copy[locale];
 const zh = locale === 'zh';
 const isHome = page === 'home';
-const isWork = page === 'work';
 const otherLang = zh ? 'en' : 'zh';
-const pages: Page[] = ['home', 'work', 'experience', 'publications'];
 const origin = Astro.site ?? new URL('https://lingyue07.github.io/');
-const title = isHome ? 'Lingyue07' : (isWork ? t.workTitle : t.pages[page]) + ' · Lingyue07';
-const description = isHome ? t.description : isWork ? t.workIntro : t[page as 'experience' | 'publications'];
+const title = isHome ? author : t.pages[page] + ' · ' + author;
+const description = t.descriptions[page];
 const year = new Date().getFullYear();
 ---
 
@@ -37,7 +35,7 @@ const year = new Date().getFullYear();
     <link rel="preload" href="/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Lingyue07" />
+    <meta property="og:site_name" content={author} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={new URL(pagePath(page, locale), origin)} />
@@ -61,13 +59,13 @@ const year = new Date().getFullYear();
     <a class="skip-link" href="#content">{t.skip}</a>
     <header class="header">
       <div class="shell header-inner">
-        <a class="brand" href={pagePath('home', locale)} aria-label={zh ? 'Lingyue07 首页' : 'Lingyue07 home'}>
+        <a class="brand" href={pagePath('home', locale)} aria-label={author + ' · ' + t.home}>
           <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32" fill="none">
             <ellipse cx="15.5" cy="16" rx="14.2" ry="6" transform="rotate(-40 15.5 16)" />
             <path d="M4 27c5.8-1.6 9.9-6.7 13.9-14 1.8-3.3 5-6.6 9.4-9" />
             <circle cx="26.8" cy="4.5" r="1.8" fill="currentColor" stroke="none" />
           </svg>
-          <span>Lingyue</span>
+          <span>{author}</span>
         </a>
         <nav class="navigation" aria-label={t.nav}>
           {pages.map((item) =>
@@ -88,20 +86,19 @@ const year = new Date().getFullYear();
       {isHome && (
         <section class="hero shell" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <p class="kicker"><span></span>{t.category}</p>
-            <h1 id="hero-title" class="art-title">
-              {zh ? <span class="zh-art-title">月<em>纱</em></span> : <><span>Lunar</span>{' '}<em>Veil</em></>}
-            </h1>
-            <p class="lead">{t.heroLead}</p>
-            <a class="art-link" href={pagePath('work', locale)}>
-              {t.explore}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-            </a>
+            <h1 id="hero-title" class="profile-name"><span>Linguyue</span>{' '}<span>Zhou</span></h1>
+            <span class="hero-rule" aria-hidden="true"></span>
+            <p class="lead">{t.intro}</p>
+            <div class="hero-actions">
+              <a class="action primary" href={profile}>GitHub <span aria-hidden="true">↗</span></a>
+              <a class="action" href={pagePath('experience', locale)}>{t.pages.experience}</a>
+              <a class="action" href={pagePath('publications', locale)}>{t.pages.publications}</a>
+            </div>
           </div>
           <div class="water-figure">
-            <div class="aquarium" data-aquarium data-fish-src="/art/moonfish.webp">
+            <div class="aquarium" data-aquarium>
               <div class="fallback-current" aria-hidden="true"></div>
-              <img data-fish-fallback class="fish-image" src="/art/moonfish.webp" alt={t.fishAlt} fetchpriority="high" />
+              <img data-fish-fallback class="fish-image" src="/art/fish-3d.webp" alt={t.fishAlt} fetchpriority="high" />
               <canvas tabindex="0" aria-label={t.aquarium} aria-describedby="fish-guide fish-keys"></canvas>
               <div class="figure-controls">
                 <p id="fish-guide" class="guide">
@@ -121,41 +118,58 @@ const year = new Date().getFullYear();
         </section>
       )}
 
-      {isWork && (
-        <article class="work-page shell">
-          <header class="work-head">
-            <div>
-              <p class="kicker"><span></span>{t.category}</p>
-              <h1 class="inner-title">{zh ? '月纱' : <>Lunar <em>Veil</em></>}</h1>
-            </div>
-            <p class="work-intro">{t.workIntro}</p>
-          </header>
-          <a class="work-image-link" href={pagePath('home', locale)} aria-label={t.homeLink}>
-            <div class="work-orbit" aria-hidden="true"></div>
-            <img src="/art/moonfish.webp" alt={t.fishAlt} />
-            <span class="return-pill"><span aria-hidden="true">↗</span> {t.homeLink}</span>
-          </a>
-          <div class="notes">
-            {t.workNotes.map(({ title, text }) => <section><h2>{title}</h2><p>{text}</p></section>)}
-          </div>
-        </article>
+      {isHome && (
+        <div class="profile-sections shell">
+          <a class="scroll-cue" href="#research">{t.scroll}<span aria-hidden="true">↓</span></a>
+          <section class="profile-row" id="research" aria-labelledby="research-title">
+            <h2 id="research-title"><span class="section-index" aria-hidden="true">01</span>{t.research}</h2>
+            <p>{t.researchNote}</p>
+          </section>
+          <section class="profile-row" id="experience" aria-labelledby="experience-title">
+            <h2 id="experience-title"><span class="section-index" aria-hidden="true">02</span>{t.pages.experience}</h2>
+            <div><p>{t.experienceNote}</p><a class="text-link" href={pagePath('experience', locale)}>{t.viewExperience}<span aria-hidden="true">→</span></a></div>
+          </section>
+          <section class="profile-row" id="updates" aria-labelledby="updates-title">
+            <h2 id="updates-title"><span class="section-index" aria-hidden="true">03</span>{t.updates}</h2>
+            <p>{t.news}</p>
+          </section>
+          <section class="profile-row" id="publications" aria-labelledby="publications-title">
+            <h2 id="publications-title"><span class="section-index" aria-hidden="true">04</span>{t.pages.publications}</h2>
+            <div><p>{t.publicationsNote}</p><a class="text-link" href={pagePath('publications', locale)}>{t.viewPublications}<span aria-hidden="true">→</span></a></div>
+          </section>
+        </div>
       )}
 
-      {!isHome && !isWork && (
-        <section class="quiet-page shell">
-          <div class="quiet-orbit" aria-hidden="true"><i></i></div>
-          <div class="quiet-copy">
-            <h1 class="inner-title">{t.pages[page]}</h1>
-            <p class="lead">{page === 'experience' ? t.experience : t.publications}</p>
-            <a class="art-link" href={pagePath('home', locale)}><span aria-hidden="true">←</span>{t.back}</a>
-          </div>
-        </section>
+      {!isHome && (
+        <article class="index-page shell">
+          <header class="index-heading">
+            <h1>{t.pages[page]}</h1>
+            <p class="lead">{page === 'experience' ? t.experienceStatus : page === 'projects' ? t.projectsIntro : t.publicationsIntro}</p>
+          </header>
+          {page === 'experience' && (
+            <div>
+              {t.experienceSections.map((section, i) => (
+                <section class="profile-row experience-row">
+                  <h2><span class="section-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{section.title}</h2>
+                  <p>{section.note}</p>
+                </section>
+              ))}
+            </div>
+          )}
+          {page === 'publications' && <p class="empty-note">{t.publicationsNote}</p>}
+          {page === 'projects' && (
+            <div>
+              <p class="empty-note">{t.projectsNote}</p>
+              <a class="text-link repo-link" href={profile + '?tab=repositories'}>{t.allRepos}<span aria-hidden="true">↗</span></a>
+            </div>
+          )}
+        </article>
       )}
     </main>
 
     <footer class="footer shell">
-      <span>© {year} Lingyue07</span>
-      <a href="https://github.com/Lingyue07" title={t.profile}>GitHub <span aria-hidden="true">↗</span></a>
+      <span>© {year} {author}</span>
+      <a href={profile} title={t.profile}>GitHub <span aria-hidden="true">↗</span></a>
     </footer>
 
     <script is:inline>
@@ -182,9 +196,11 @@ const year = new Date().getFullYear();
         try { localStorage.setItem('lingyue-language', languageLink.dataset.langSwitch); } catch {}
       });
     </script>
-    {isHome && <script is:inline type="module">
-      import { mountAquarium } from '/js/aquarium.js';
-      for (const stage of document.querySelectorAll('[data-aquarium]')) mountAquarium(stage);
-    </script>}
+    <script>
+      const aquarium = document.querySelector<HTMLElement>('[data-aquarium]');
+      if (aquarium) {
+        import('../client/aquarium.js').then(({ mountAquarium }) => mountAquarium(aquarium));
+      }
+    </script>
   </body>
 </html>
