@@ -1,0 +1,112 @@
+---
+import { copy, type Locale } from '../content';
+
+interface Props {
+  locale: Locale;
+}
+
+const t = copy[Astro.props.locale];
+---
+
+<div class="moon-figure">
+  <div class="moon-window" data-moon-window data-lit-label={t.lampLit}>
+    <button type="button" class="pond" data-pond disabled aria-label={t.lightLamp} aria-describedby="moon-keys">
+      <img data-lake="light" src="/art/moon-lake-day.webp" loading="lazy" width="1150" height="1150" alt="" />
+      <img data-lake="dark" src="/art/moon-lake-night.webp" loading="lazy" width="1150" height="1150" alt="" />
+      <canvas aria-hidden="true"></canvas>
+    </button>
+    <button
+      type="button"
+      class="moon-pause"
+      data-pause
+      data-pause-label={t.pause}
+      data-resume-label={t.resume}
+      aria-label={t.pause}
+      aria-pressed="false"
+      hidden
+    >
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 4.7v8.6M12 4.7v8.6" />
+        <path d="M5.5 4.3 13 9l-7.5 4.7Z" />
+      </svg>
+    </button>
+    <span class="sr-only" id="moon-keys">{t.guideKeys}</span>
+    <span class="sr-only" role="status" data-status></span>
+  </div>
+</div>
+
+<script>
+  import { mountMoonWindow } from '../client/moon-window.js';
+
+  const scene = document.querySelector<HTMLElement>('[data-moon-window]');
+  if (scene) mountMoonWindow(scene);
+</script>
+
+<style>
+  .moon-figure { display: grid; grid-template-columns: 100%; place-items: center; min-width: 0; }
+  .moon-window {
+    position: relative;
+    width: min(90%, clamp(285.6px, 33.6vw, 456px));
+    aspect-ratio: 1;
+    transform: translateX(clamp(-54px, -3.3vw, -24px));
+    --frame: var(--rule);
+  }
+  .moon-window::before {
+    content: '';
+    position: absolute;
+    inset: clamp(-10px, -.78vw, -7px);
+    border-radius: 50%;
+    border: 1px solid var(--frame);
+    pointer-events: none;
+  }
+  .pond {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--wash);
+    box-shadow: 0 0 0 1px var(--rule);
+    touch-action: manipulation;
+    appearance: none;
+  }
+  .pond img, .pond canvas {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  :global([data-theme='light']) .moon-window { --frame: #6698ab6b; }
+  :global([data-theme='light']) .pond { box-shadow: 0 0 0 1px #7194ac55, 0 3px 25px #18436b0b; }
+  :global([data-theme='dark']) .pond { filter: saturate(.64); transition: filter .46s; }
+  :global([data-theme='dark']) .pond:is(:hover, :focus-visible, [data-live='yes']) { filter: saturate(.84); }
+  :global([data-theme='dark']) [data-lake='light'],
+  :global([data-theme='light']) [data-lake='dark'] { display: none; }
+  .moon-pause {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--body);
+    touch-action: manipulation;
+  }
+  .moon-pause svg { width: 16px; height: 16px; }
+  .moon-pause[aria-pressed='false'] path + path, .moon-pause[aria-pressed='true'] path:first-child { display: none; }
+  .moon-pause:hover { color: var(--ink); background: var(--button-hover); }
+  @media (701px <= width <= 850px) {
+    .moon-window { transform: translateX(clamp(-35px, calc(133px - 20vw), -7px)); }
+  }
+  @media (max-width:700px) {
+    .moon-figure { margin: clamp(32px, 8.5vw, 46px) 0 28px; }
+    .moon-window { transform: none; width: min(88%, clamp(189.6px, 62.4vw, 288px)); }
+    .moon-pause { right: -16px; bottom: -12px; }
+  }
+</style>

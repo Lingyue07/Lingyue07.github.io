@@ -2,6 +2,7 @@
 import { author, copy, pages, pagePath, profile } from '../content';
 import type { Locale, Page } from '../content';
 import '../styles/site.css';
+import MoonWindow from './MoonWindow.astro';
 
 interface Props {
   locale: Locale;
@@ -20,12 +21,12 @@ const year = new Date().getFullYear();
 ---
 
 <!doctype html>
-<html lang={zh ? 'zh-Hans' : 'en'} data-theme="dark">
+<html lang={zh ? 'zh-Hans' : 'en'} data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0b0e1b" />
+    <meta name="theme-color" content="#fffefd" />
     <title>{title}</title>
     <link rel="canonical" href={new URL(pagePath(page, locale), origin)} />
     <link rel="alternate" hreflang="en" href={new URL(pagePath(page, 'en'), origin)} />
@@ -45,7 +46,7 @@ const year = new Date().getFullYear();
         const saved = localStorage.getItem('lingyue-theme');
         if (saved === 'light' || saved === 'dark') {
           document.documentElement.dataset.theme = saved;
-          document.querySelector('meta[name="theme-color"]').content = saved === 'light' ? '#f7f5fa' : '#0a0d19';
+          document.querySelector('meta[name="theme-color"]').content = saved === 'light' ? '#fffefd' : '#0a0d19';
         }
         if (location.pathname === '/' && localStorage.getItem('lingyue-language') === 'zh' &&
           !(document.referrer && new URL(document.referrer).origin === location.origin) &&
@@ -95,26 +96,7 @@ const year = new Date().getFullYear();
               <a class="action" href={pagePath('publications', locale)}>{t.pages.publications}</a>
             </div>
           </div>
-          <div class="water-figure">
-            <div class="aquarium" data-aquarium>
-              <div class="fallback-current" aria-hidden="true"></div>
-              <img data-fish-fallback class="fish-image" src="/art/fish-3d.webp" alt={t.fishAlt} fetchpriority="high" />
-              <canvas tabindex="0" aria-label={t.aquarium} aria-describedby="fish-guide fish-keys"></canvas>
-              <div class="figure-controls">
-                <p id="fish-guide" class="guide">
-                  <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m3 2 3 11 2.2-4.1 4.5-1.2L3 2Z" /><path d="m9 10 3 4" /></svg>
-                  <span class="pointer-guide">{t.guidePointer}</span>
-                  <span class="touch-guide">{t.guideTouch}</span>
-                </p>
-                <span class="sr-only" id="fish-keys">{t.guideKeys}</span>
-                <button class="pause" data-pause type="button" aria-pressed="false">
-                  <svg class="pause-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="4" y="3" width="2" height="10" rx="1"/><rect x="10" y="3" width="2" height="10" rx="1"/></svg>
-                  <svg class="play-icon" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="m4 2 9 6-9 6z"/></svg>
-                  <span data-playing-label>{t.pause}</span><span data-paused-label>{t.resume}</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <MoonWindow locale={locale} />
         </section>
       )}
 
@@ -174,10 +156,13 @@ const year = new Date().getFullYear();
 
     <script is:inline>
       const themeButton = document.querySelector('[data-theme-toggle]');
+      const syncThemeButton = () => themeButton?.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'dark'));
+      syncThemeButton();
       themeButton?.addEventListener('click', () => {
         const root = document.documentElement;
         root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-        document.querySelector('meta[name="theme-color"]').content = root.dataset.theme === 'light' ? '#f7f5fa' : '#0a0d19';
+        document.querySelector('meta[name="theme-color"]').content = root.dataset.theme === 'light' ? '#fffefd' : '#0a0d19';
+        syncThemeButton();
         try { localStorage.setItem('lingyue-theme', root.dataset.theme); } catch {}
       });
       const languageLink = document.querySelector('[data-lang-switch]');
@@ -195,12 +180,6 @@ const year = new Date().getFullYear();
         syncLanguageLink();
         try { localStorage.setItem('lingyue-language', languageLink.dataset.langSwitch); } catch {}
       });
-    </script>
-    <script>
-      const aquarium = document.querySelector<HTMLElement>('[data-aquarium]');
-      if (aquarium) {
-        import('../client/aquarium.js').then(({ mountAquarium }) => mountAquarium(aquarium));
-      }
     </script>
   </body>
 </html>

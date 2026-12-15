@@ -1,6 +1,8 @@
 # Linguyue Zhou
 
-Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). The home page includes an interactive 3D fish. Move the pointer or touch the water to guide it. When the water has keyboard focus, use the arrow keys to steer. The scene supports pausing and reduced motion.
+Bilingual personal homepage for Linguyue Zhou, hosted at [lingyue07.github.io](https://lingyue07.github.io/). A circular moon window frames a sunlit or starry lake. Tap the lake, click the sky, or use the arrow keys or Enter while the lake is focused. The fish lights a lantern, then stays nearby and gently fans its tail. Pause the animation with the control below the window. With reduced motion enabled, lanterns light immediately.
+
+The earlier versions are preserved on [archive/lunar-veil](https://github.com/Lingyue07/Lingyue07.github.io/tree/archive/lunar-veil) and [archive/3d-fish](https://github.com/Lingyue07/Lingyue07.github.io/tree/archive/3d-fish).
 
 ## Local development
 
